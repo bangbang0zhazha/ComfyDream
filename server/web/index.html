@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comfy 口袋</title>
+<meta name="theme-color" content="#6b6ad6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Comfy 口袋">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css?v=20261212c">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn hidden" id="backBtn" aria-label="返回">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="gen">提示词</button>
+      <button class="tab" data-tab="res">生成结果</button>
+      <button class="tab" data-tab="hist">历史</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="modelsBtn" aria-label="模型">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4-8-4zm0 5l8 4 8-4M4 17l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="连接">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2.1" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2.1" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ---------- 提示词页 ---------- -->
+    <section class="page" id="pageGen">
+      <div class="model-head">
+        <div class="mh-text">
+          <h2 id="modelName">载入中…</h2>
+          <p id="modelKind">—</p>
+        </div>
+        <button class="chip-btn" id="modelPick">切换</button>
+      </div>
+
+      <div class="card gen-card">
+        <div class="mode-row">
+          <button class="mode on" data-mode="txt2img" id="modeT2I">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l1.9 4.3 4.6.5-3.4 3.1.9 4.6L12 12.8 8 15l.9-4.6L5.5 7.3l4.6-.5z" fill="currentColor"/><path d="M18 15.5l.9 2 2.1.2-1.6 1.5.4 2.1-1.8-1.1-1.8 1.1.4-2.1-1.6-1.5 2.1-.2z" fill="currentColor" opacity=".55"/></svg>
+            文生图
+          </button>
+          <button class="mode" data-mode="img2img" id="modeI2I">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l4.5-4 3.5 3 3-2.5 5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+            Img2img
+          </button>
+          <button class="mode" id="advBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.6M12 18.6v2.6M4.2 7.8l2.2 1.3M17.6 14.9l2.2 1.3M4.2 16.2l2.2-1.3M17.6 9.1l2.2-1.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            高级设置
+          </button>
+        </div>
+
+        <div class="prompt-box">
+          <textarea id="prompt" rows="3" placeholder="图像生成提示"></textarea>
+          <div class="pm"><span id="promptCount">0</span></div>
+        </div>
+
+        <div class="prompt-box">
+          <div class="pm-label"><span>负向提示</span><span id="negCount">0/∞</span></div>
+          <textarea id="negative" rows="2" placeholder="limbs, extra fingers, watermark, text, blurry"></textarea>
+        </div>
+
+        <div class="i2i-box hidden" id="i2iBox">
+          <div class="i2i-head">
+            <span>参考图</span>
+            <button class="text-btn" id="pickImage">选择</button>
+          </div>
+          <div class="i2i-body">
+            <img id="i2iPreview" alt="" class="hidden">
+            <p class="i2i-hint" id="i2iHint">从历史里点一张，或选相册图片</p>
+          </div>
+          <div class="slider-row">
+            <label for="denoise">重绘幅度 <b id="denoiseVal">0.60</b></label>
+            <input type="range" id="denoise" min="0.15" max="0.95" step="0.05" value="0.6">
+          </div>
+        </div>
+
+        <button class="lora-line" id="loraBtn">
+          <span class="k">LoRA</span>
+          <span class="v" id="loraSummary">未选择</span>
+          <span class="chev">›</span>
+        </button>
+
+        <button class="primary generate" id="generateBtn">生成图像</button>
+        <p class="foot-note" id="genNote"></p>
+      </div>
+
+      <section class="card progress-card hidden" id="progressCard">
+        <div class="progress-head">
+          <span class="progress-label" id="progLabel">准备中</span>
+          <span class="progress-pct" id="progPct">0%</span>
+        </div>
+        <div class="progress-bar"><i id="progFill"></i></div>
+        <p class="progress-prompt" id="progPrompt"></p>
+        <div class="progress-foot">
+          <span class="progress-time" id="progTime"></span>
+          <button class="mini-btn ghost" id="cancelBtn" type="button">取消生成</button>
+        </div>
+      </section>
+    </section>
+
+    <!-- ---------- 生成结果页 ---------- -->
+    <section class="page hidden" id="pageRes">
+      <div class="card result" id="result">
+        <div class="field-head">
+          <label>生成结果</label>
+          <span class="dim" id="resultMeta"></span>
+        </div>
+        <div class="result-img-wrap">
+          <img id="resultImg" alt="生成结果">
+          <p class="empty" id="resultEmpty">生成后会显示在这里</p>
+        </div>
+        <p class="result-prompt" id="resultPrompt"></p>
+        <div class="result-actions">
+          <button class="ghost-btn" id="downloadBtn">存相册</button>
+          <button class="ghost-btn" id="upscaleBtn">放大</button>
+          <button class="ghost-btn" id="resultParamsBtn">参数</button>
+          <button class="ghost-btn" id="againBtn">再来一张</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 历史页 ---------- -->
+    <section class="page hidden" id="pageHist">
+      <div class="field-head">
+        <label>历史</label>
+        <div class="hist-actions">
+          <span class="sync-state" id="histCount"></span>
+          <button class="text-btn" id="historyRefresh">刷新</button>
+        </div>
+      </div>
+      <div class="history-grid" id="historyGrid"></div>
+    </section>
+  </main>
+</div>
+
+<button class="sheet-mask hidden" id="sheetMask" aria-label="关闭"></button>
+
+<!-- ---------- 模型 ---------- -->
+<div class="sheet hidden" id="modelSheet">
+  <div class="sheet-head">
+    <h2>模型</h2>
+    <button class="text-btn" id="modelDone">完成</button>
+  </div>
+  <div class="seg" id="modelSeg">
+    <button class="seg-item on" data-kind="checkpoint">Checkpoints</button>
+    <button class="seg-item" data-kind="dit">Diffusion model</button>
+  </div>
+  <div class="model-list" id="modelList"></div>
+  <div class="field hidden" id="vaeField">
+    <label for="vae">VAE</label>
+    <select id="vae"></select>
+  </div>
+  <div class="field hidden" id="teField">
+    <label for="te">文本编码器</label>
+    <select id="te"></select>
+  </div>
+  <select id="model" class="sr-only"></select>
+</div>
+
+<!-- ---------- 高级参数 ---------- -->
+<div class="sheet hidden" id="advancedSheet">
+  <div class="sheet-head">
+    <h2>高级参数设置</h2>
+    <button class="text-btn" id="advReset">恢复默认</button>
+    <button class="text-btn" id="advDone">确定</button>
+  </div>
+  <div class="adv-body">
+    <p class="adv-label">图像尺寸：<b id="advSize">1024×1024</b></p>
+    <div class="slider-row">
+      <label for="widthRange">宽 <b id="widthVal">1024</b></label>
+      <input type="range" id="widthRange">
+    </div>
+    <div class="slider-row">
+      <label for="heightRange">高 <b id="heightVal">1024</b></label>
+      <input type="range" id="heightRange">
+    </div>
+    <div class="size-custom">
+      <input type="number" id="widthInput" inputmode="numeric" min="64" max="16384" step="8" aria-label="宽度">
+      <span class="times" aria-hidden="true">×</span>
+      <input type="number" id="heightInput" inputmode="numeric" min="64" max="16384" step="8" aria-label="高度">
+      <button class="swap-btn" id="swapBtn" type="button" aria-label="交换宽高">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10l-2.5-2.5M17 16H7l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <p class="size-hint" id="sizeHint"></p>
+
+    <div class="adv-sec">图像宽高比</div>
+    <div class="chips" id="sizeChips"></div>
+
+    <div class="adv-sec">采样器</div>
+    <div class="chips" id="samplerChips"></div>
+
+    <div class="adv-sec">调度器</div>
+    <div class="chips" id="schedulerChips"></div>
+
+    <div class="slider-row">
+      <label for="steps">生成步数 <b id="stepsVal">8</b></label>
+      <input type="range" id="steps" min="4" max="60" step="1" value="20">
+    </div>
+    <div class="slider-row">
+      <label for="cfg">CFG Scale <b id="cfgVal">7</b></label>
+      <input type="range" id="cfg" min="1" max="15" step="0.1" value="7">
+    </div>
+
+    <div class="adv-sec">
+      LoRA
+      <button class="text-btn" id="loraBtn2">更改</button>
+    </div>
+    <div class="adv-loras" id="advLoras"></div>
+
+    <div class="slider-row">
+      <label for="batch">批次数量 <b id="batchVal">1</b></label>
+      <input type="range" id="batch" min="1" max="4" step="1" value="1">
+    </div>
+
+    <div class="slider-row">
+      <label for="seed">种子</label>
+      <div class="seed-row">
+        <input type="number" id="seed" min="0" placeholder="0 = 随机" value="0">
+        <button class="text-btn" id="diceBtn">随机</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ---------- LoRA ---------- -->
+<div class="sheet hidden" id="loraSheet">
+  <div class="sheet-head">
+    <h2>选择 LoRA</h2>
+    <button class="text-btn" id="loraDone">完成</button>
+  </div>
+
+  <div class="set-box">
+    <div class="set-row">
+      <select id="setSelect" aria-label="LoRA 配置库"></select>
+      <button class="mini-btn" id="setApply" type="button">应用</button>
+    </div>
+    <div class="set-row">
+      <input type="text" id="setName" placeholder="配置名称，例如 画风A" aria-label="配置名称">
+      <button class="mini-btn" id="setSave" type="button">保存</button>
+      <button class="mini-btn ghost" id="setDelete" type="button">删除</button>
+    </div>
+  </div>
+
+  <input type="search" id="loraSearch" class="search" placeholder="搜索 LoRA 名称">
+  <div class="lora-list" id="loraList"></div>
+</div>
+
+<!-- ---------- 连接 ---------- -->
+<div class="sheet hidden" id="settingsSheet">
+  <div class="sheet-head">
+    <h2>连接</h2>
+    <button class="text-btn" id="settingsDone">完成</button>
+  </div>
+
+  <div class="conn-status" id="connStatus">
+    <span class="dot"></span>
+    <span id="connText">检查中…</span>
+  </div>
+
+  <div class="field">
+    <label for="lanInput">局域网地址</label>
+    <input type="url" id="lanInput" placeholder="http://192.168.x.x:8189">
+  </div>
+  <div class="field">
+    <label for="remoteInput">远程地址（Tailscale）</label>
+    <input type="url" id="remoteInput" placeholder="http://xxx.ts.net:8189">
+  </div>
+  <label class="trigger-toggle">
+    <input type="checkbox" id="autoGwInput" checked>
+    <span>自动选择可用的地址</span>
+  </label>
+  <p class="size-hint" id="gwNow"></p>
+  <div class="field">
+    <label for="keyInput">API Key</label>
+    <input type="password" id="keyInput" placeholder="网关未启用则留空">
+  </div>
+  <button class="primary-btn" id="saveSettings">保存并测试</button>
+
+  <div class="conn-tools">
+    <button class="mini-btn" id="openDiagnose">诊断与日志</button>
+    <button class="mini-btn" id="clearCacheBtn">清空本机图片</button>
+  </div>
+
+  <div class="relay-card">
+    <div class="relay-head">
+      <span>设备互联 · 给酒馆用</span>
+      <button class="text-btn" id="relayCopy">复制</button>
+    </div>
+    <p class="relay-desc">中继端口把请求原样转给 ComfyUI，酒馆（SillyTavern）的图像扩展填这个地址即可。</p>
+    <code class="relay-url" id="relayUrl">—</code>
+    <p class="hint" id="relayHint"></p>
+  </div>
+
+  <p class="ver-line" id="verLine"></p>
+</div>
+
+<!-- ---------- 诊断 ---------- -->
+<div class="sheet hidden" id="diagnoseSheet">
+  <div class="sheet-head">
+    <h2>连接诊断</h2>
+    <button class="text-btn" id="diagnoseDone">完成</button>
+  </div>
+  <div class="diag-verdict" id="diagVerdict">
+    <span class="diag-dot"></span>
+    <div>
+      <strong id="diagTitle">正在检查…</strong>
+      <p id="diagDetail"></p>
+    </div>
+  </div>
+  <p class="diag-action hidden" id="diagAction"></p>
+  <div class="diag-btns">
+    <button class="mini-btn" id="diagRun">重新检测</button>
+    <button class="mini-btn" id="diagCopy">复制报告</button>
+  </div>
+  <div class="diag-checks" id="diagChecks"></div>
+  <h3 class="diag-sub">最近日志</h3>
+  <p class="diag-log-note hidden" id="diagLogNote"></p>
+  <pre class="diag-log" id="diagLog"></pre>
+</div>
+
+<!-- ---------- 放大 ---------- -->
+<div class="sheet hidden" id="upscaleSheet">
+  <div class="sheet-head">
+    <h2>放大</h2>
+    <button class="text-btn" id="upscaleDone">关闭</button>
+  </div>
+  <p class="adv-label">源图：<b id="upSource">—</b></p>
+  <div class="seg" id="upModeSeg">
+    <button class="seg-item on" data-mode="ultimate">重绘放大</button>
+    <button class="seg-item" data-mode="simple">像素放大</button>
+  </div>
+  <p class="hint" id="upModeHint"></p>
+
+  <div class="adv-sec">放大倍数</div>
+  <div class="chips" id="upScaleChips"></div>
+
+  <div class="field">
+    <label for="upModel">放大模型</label>
+    <select id="upModel"></select>
+  </div>
+
+  <div id="upUltimateBox">
+    <div class="slider-row">
+      <label for="upDenoise">重绘幅度 <b id="upDenoiseVal">0.35</b></label>
+      <input type="range" id="upDenoise" min="0.1" max="0.8" step="0.05" value="0.35">
+    </div>
+    <div class="slider-row">
+      <label for="upSteps">采样步数 <b id="upStepsVal">12</b></label>
+      <input type="range" id="upSteps" min="4" max="40" step="1" value="12">
+    </div>
+  </div>
+
+  <button class="primary-btn" id="upscaleRun">开始放大</button>
+  <p class="size-hint" id="upResult"></p>
+</div>
+
+<!-- ---------- 参数详情 ---------- -->
+<div class="sheet hidden" id="paramsSheet">
+  <div class="sheet-head">
+    <h2>生成参数</h2>
+    <button class="text-btn" id="paramsDone">关闭</button>
+  </div>
+  <div class="params-body" id="paramsBody"></div>
+  <div class="params-actions">
+    <button class="mini-btn" id="paramsSave" type="button">存相册</button>
+    <button class="mini-btn" id="paramsOriginal" type="button">存原图</button>
+    <button class="primary-btn" id="paramsReuse" type="button">再生成</button>
+  </div>
+</div>
+
+<!-- ---------- 全屏 ---------- -->
+<div class="viewer hidden" id="viewer">
+  <div class="viewer-stage" id="viewerStage">
+    <img id="viewerImg" alt="">
+  </div>
+  <button class="viewer-btn" id="viewerClose" aria-label="关闭">×</button>
+  <div class="viewer-bar">
+    <button class="viewer-text" id="viewerParams">参数</button>
+    <button class="viewer-text" id="viewerSave">存相册</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="filePick" accept="image/*" class="sr-only">
+<script src="app.js?v=20261212c"></script>
+</body>
+</html>

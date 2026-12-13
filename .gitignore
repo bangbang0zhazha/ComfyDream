@@ -1,0 +1,36 @@
+# 本地环境 / 签名私钥
+local.properties
+*.jks
+*.keystore
+comfy.storePassword=*
+
+# 构建产物
+**/build/
+**/.gradle/
+**/.cxx/
+**/.kotlin/
+.cxx/
+.gradle/
+
+# 本地引擎与模型（体积大，且非本改造所需）
+.lean-stash/
+*.mnn
+*.cvtbase
+
+# 网关运行期数据（可能含个人 IP、提示词与图片）
+server/logs/
+server/cache/
+server/gateway.pid
+server/history.json
+*.log
+
+# 发行 APK 不走 git，只在 GitHub Release 上传
+*.apk
+
+# 备份、缓存、系统文件
+*.bak
+*.bak*
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
