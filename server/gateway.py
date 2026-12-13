@@ -222,12 +222,15 @@ def load_template():
 
 
 # ------------------------------------------------------------------ 模型清单
+# 缓存有效期：平稳时 30 秒刷新一次；ComfyUI 暂时拉不到时回退到旧缓存
+# （stale-while-error），避免 App 因目录构建失败而判定"无法连接"。
 _REGISTRY = {"ts": 0.0, "data": None}
 _REGISTRY_LOCK = threading.Lock()
+_REGISTRY_TTL = 30.0
 
 
 def _node_options(node, field):
-    info = _request("/object_info/" + node, timeout=25)
+    info = _request("/object_info/" + node, timeout=8)
     spec = ((info.get(node) or {}).get("input") or {}).get("required", {}).get(field)
     if not isinstance(spec, list) or not spec:
         return []
@@ -240,12 +243,34 @@ def _node_options(node, field):
 
 
 def get_registry(force=False):
-    """读取 ComfyUI 的模型清单，附上每个架构的默认组件与可用性。"""
+    """读取 ComfyUI 的模型清单，附上每个架构的默认组件与可用性。
+
+    ComfyUI 冷启动/忙碌导致 object_info 拉取失败时，回退到上一次成功的
+    缓存（哪怕已过期），保证 /models 仍能返回 200 而不是 500。
+    """
     now = time.time()
     with _REGISTRY_LOCK:
-        if not force and _REGISTRY["data"] and now - _REGISTRY["ts"] < 20:
-            return _REGISTRY["data"]
+        cached = _REGISTRY["data"]
+        if not force and cached and now - _REGISTRY["ts"] < _REGISTRY_TTL:
+            return cached
 
+    try:
+        data = _build_registry()
+    except Exception as e:
+        if cached:
+            log("warn", "ld", "模型清单刷新失败，使用缓存: %s" % e)
+            return cached
+        log("error", "ld", "模型清单首次构建失败: %s" % e)
+        raise
+
+    with _REGISTRY_LOCK:
+        _REGISTRY["data"] = data
+        _REGISTRY["ts"] = now
+    return data
+
+
+def _build_registry():
+    """实际向 ComfyUI 拉取并组装模型清单（失败时由 get_registry 兜底）。"""
     checkpoints = _node_options("CheckpointLoaderSimple", "ckpt_name")
     dit_models = _node_options("UNETLoader", "unet_name")
     vaes = _node_options("VAELoader", "vae_name")
@@ -308,9 +333,6 @@ def get_registry(force=False):
         "schedulers": schedulers,
         "archs": arch_info,
     }
-    with _REGISTRY_LOCK:
-        _REGISTRY["data"] = data
-        _REGISTRY["ts"] = now
     return data
 
 

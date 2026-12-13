@@ -34,6 +34,16 @@ class RemoteApiClient(
             .build()
     }
 
+    // 目录接口要等网关向 ComfyUI 拉模型清单，冷启动/忙碌时较慢，
+    // 单独放宽读取超时，避免误判"目录获取失败"；其余控制请求保持短超时。
+    private val catalogClient: OkHttpClient by lazy {
+        Http.client.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+            .readTimeout(CATALOG_TIMEOUT_S, TimeUnit.SECONDS)
+            .writeTimeout(CATALOG_TIMEOUT_S, TimeUnit.SECONDS)
+            .build()
+    }
+
     suspend fun fetchInfo(): RemoteHostInfo? = withContext(Dispatchers.IO) {
         runCatching {
             get(RemoteProtocol.PATH_INFO)?.let { RemoteHostInfo.fromJson(it) }
@@ -42,7 +52,7 @@ class RemoteApiClient(
 
     suspend fun fetchCatalog(): RemoteCatalog? = withContext(Dispatchers.IO) {
         runCatching {
-            get(RemoteProtocol.PATH_MODELS)?.let { RemoteCatalog.fromJson(it) }
+            get(RemoteProtocol.PATH_MODELS, catalogClient)?.let { RemoteCatalog.fromJson(it) }
         }.getOrNull()
     }
 
@@ -85,12 +95,12 @@ class RemoteApiClient(
         }.getOrDefault(false)
     }
 
-    private fun get(path: String): JSONObject? {
+    private fun get(path: String, httpClient: OkHttpClient = client): JSONObject? {
         val request = Request.Builder()
             .url(baseUrl + path)
             .get()
             .build()
-        return execute(request)
+        return execute(request, httpClient)
     }
 
     private fun post(path: String, body: JSONObject): JSONObject? {
@@ -101,14 +111,16 @@ class RemoteApiClient(
         return execute(request)
     }
 
-    private fun execute(request: Request): JSONObject? = client.newCall(request).execute().use { response ->
-        if (!response.isSuccessful) return null
-        val payload = response.body?.string() ?: return null
-        runCatching { JSONObject(payload) }.getOrNull()
-    }
+    private fun execute(request: Request, httpClient: OkHttpClient = client): JSONObject? =
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val payload = response.body?.string() ?: return null
+            runCatching { JSONObject(payload) }.getOrNull()
+        }
 
     companion object {
         private const val CONNECT_TIMEOUT_S = 4L
         private const val READ_TIMEOUT_S = 15L
+        private const val CATALOG_TIMEOUT_S = 40L
     }
 }
