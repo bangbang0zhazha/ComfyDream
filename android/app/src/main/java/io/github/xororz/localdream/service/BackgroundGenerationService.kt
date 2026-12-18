@@ -599,6 +599,9 @@ class BackgroundGenerationService : Service() {
                                     val resultWidth = message.optInt("width", 512)
                                     val resultHeight = message.optInt("height", 512)
                                     val resultChannels = message.optInt("channels", 3)
+                                    // 网关回报的电脑侧真实生图耗时（毫秒）；>0 时用它
+                                    // 作"生成"，其余（上行+下载+解码）算"传输"。
+                                    val reportedGenMs = message.optLong("gen_ms", -1)
                                     Log.d(
                                         "BgGenService",
                                         "JSON extraction took: ${System.currentTimeMillis() - extractStart}ms, Base64 length: ${base64Image.length}",
@@ -698,15 +701,28 @@ class BackgroundGenerationService : Service() {
                                     )
 
                                     val imageReadyMs = System.currentTimeMillis()
-                                    val genMs = if (completeFrameMs > genStartMs) {
-                                        completeFrameMs - genStartMs
+                                    val totalMs = imageReadyMs - genStartMs
+                                    // 生成耗时优先用网关回报的电脑侧真实时长；
+                                    // 传输 = 端到端总时长 - 生成耗时（含请求上行、
+                                    // 结果下载与解码）。老后端无 gen_ms 时回退到
+                                    // "发请求->收到完成帧" 作为生成、"完成帧->就绪"
+                                    // 作为传输。
+                                    val genMs: Long
+                                    val transferMs: Long
+                                    if (reportedGenMs > 0 && totalMs >= reportedGenMs) {
+                                        genMs = reportedGenMs
+                                        transferMs = totalMs - reportedGenMs
                                     } else {
-                                        -1
-                                    }
-                                    val transferMs = if (completeFrameMs > 0 && imageReadyMs >= completeFrameMs) {
-                                        imageReadyMs - completeFrameMs
-                                    } else {
-                                        -1
+                                        genMs = if (completeFrameMs > genStartMs) {
+                                            completeFrameMs - genStartMs
+                                        } else {
+                                            -1
+                                        }
+                                        transferMs = if (completeFrameMs > 0 && imageReadyMs >= completeFrameMs) {
+                                            imageReadyMs - completeFrameMs
+                                        } else {
+                                            -1
+                                        }
                                     }
                                     updateState(
                                         GenerationState.Complete(

@@ -1022,6 +1022,10 @@ class GenerationHandler(BaseHTTPRequestHandler):
                             host = self.headers.get("Host", "127.0.0.1:%d" % GENERATION_PORT)
                             quoted = urllib.parse.quote(fname)
                             image_url = "http://%s/result/%s" % (host, quoted)
+                            # 电脑侧真实生图耗时（SSE 建立 -> 出图编码完成），
+                            # 回报给 App 用于拆分"生成"与"传输"两段耗时，
+                            # 避免把网络往返算进生成时间。
+                            gen_ms = int((time.time() - started) * 1000)
                             self._sse("complete", {
                                 "image": b64, "format": "webp",
                                 "image_url": image_url,
@@ -1031,6 +1035,7 @@ class GenerationHandler(BaseHTTPRequestHandler):
                                 "channels": 4 if has_alpha else 3,
                                 "full_bytes": len(result),
                                 "thumb_bytes": len(thumb),
+                                "gen_ms": gen_ms,
                             })
                             GW.finalize_history(pid, [i.get("filename") for i in images],
                                                 time.time() - started, "success")

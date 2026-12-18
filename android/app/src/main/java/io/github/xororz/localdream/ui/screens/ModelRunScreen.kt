@@ -1990,24 +1990,24 @@ fun ModelRunScreen(
                                         vertical = 8.dp,
                                     ),
                                 ) {
+                                    // ComfyDream: keep img2img highlighted at all
+                                    // times; active state is emphasized with bold.
                                     Icon(
                                         Icons.Default.Image,
                                         contentDescription = "img2img",
                                         modifier = Modifier.size(20.dp),
-                                        tint = if (img2imgActive) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                     Text(
                                         "img2img",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (img2imgActive) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (img2imgActive) {
+                                                androidx.compose.ui.text.font.FontWeight.Bold
+                                            } else {
+                                                androidx.compose.ui.text.font.FontWeight.Medium
+                                            },
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(start = 4.dp),
                                     )
                                 }
