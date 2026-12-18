@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -105,9 +107,20 @@ fun SmartConnectDialog(
     }
 
     AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        // Always dismissible: tapping outside / pressing back / swiping the
+        // header down closes the dialog, even while a connect probe is running.
+        onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Link, contentDescription = null) },
-        title = { Text("智能连接") },
+        title = {
+            Text(
+                "智能连接",
+                modifier = Modifier.pointerInput(Unit) {
+                    detectVerticalDragGestures { _, dragAmount ->
+                        if (dragAmount > 24f) onDismiss()
+                    }
+                },
+            )
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -216,7 +229,7 @@ fun SmartConnectDialog(
             ) { Text(if (busy) "连接中…" else "连接") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
 }

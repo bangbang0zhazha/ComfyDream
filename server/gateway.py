@@ -447,7 +447,10 @@ def build_from_arch(body, registry):
         "sampler": sampler, "scheduler": scheduler,
     }
     if init_image:
-        meta["mode"] = "img2img"
+        # Qwen-Image 等走 edit 工作流时 build_graph 已把 meta["mode"] 置为
+        # "edit"，这里不要覆盖；其余架构仍是普通 img2img。
+        if meta.get("mode") != "edit":
+            meta["mode"] = "img2img"
         meta["denoise"] = float(body.get("denoise") if body.get("denoise") is not None else 0.6)
     else:
         meta["mode"] = "txt2img"

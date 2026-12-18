@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.xororz.localdream.R
 import io.github.xororz.localdream.data.GenerationMode
+import io.github.xororz.localdream.data.LoraLibrary
 import io.github.xororz.localdream.ui.screens.GenerationParameters
 import io.github.xororz.localdream.utils.ImportedParams
 import io.github.xororz.localdream.utils.ParamShare
@@ -51,6 +52,7 @@ private fun fieldLabel(field: ParamShareField): String = when (field) {
     ParamShareField.SEED -> stringResource(R.string.share_field_seed)
     ParamShareField.SCHEDULER -> stringResource(R.string.scheduler)
     ParamShareField.DENOISE_STRENGTH -> stringResource(R.string.share_field_denoise)
+    ParamShareField.LORA -> stringResource(R.string.lora)
     ParamShareField.MODE -> stringResource(R.string.share_field_mode)
 }
 
@@ -200,6 +202,7 @@ fun ReproduceParametersDialog(
     onApply: (selected: Set<ParamShareField>) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val available = remember(params) {
         buildList {
             add(ParamShareField.PROMPT)
@@ -214,6 +217,7 @@ fun ReproduceParametersDialog(
             ) {
                 add(ParamShareField.DENOISE_STRENGTH)
             }
+            if (params.loras.isNotBlank()) add(ParamShareField.LORA)
         }
     }
     val selected = remember(params) {
@@ -249,6 +253,9 @@ fun ReproduceParametersDialog(
 
                         ParamShareField.DENOISE_STRENGTH ->
                             "%.2f".format(params.denoiseStrength)
+
+                        ParamShareField.LORA ->
+                            LoraLibrary.displaySummary(context, params.loras)
 
                         ParamShareField.MODE -> null
                     }
@@ -310,6 +317,7 @@ fun ImportParametersDialog(
     onApply: (selected: Set<ParamShareField>, clearClipboard: Boolean) -> Unit,
     onDismiss: (clearClipboard: Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     val available = remember(imported) { imported.availableFields().toList() }
     val selected = remember(imported) {
         mutableStateOf<Set<ParamShareField>>(available.toSet())
@@ -347,6 +355,9 @@ fun ImportParametersDialog(
 
                         ParamShareField.DENOISE_STRENGTH ->
                             imported.denoiseStrength?.let { "%.2f".format(it) }
+
+                        ParamShareField.LORA ->
+                            imported.loras?.let { LoraLibrary.displaySummary(context, it) }
 
                         ParamShareField.MODE -> imported.mode?.name?.lowercase()
                     }
@@ -420,6 +431,7 @@ fun ShareParamsFlow(
         ) {
             list += ParamShareField.DENOISE_STRENGTH
         }
+        if (source.loras.isNotBlank()) list += ParamShareField.LORA
         list
     }
     ShareParametersDialog(
@@ -440,6 +452,9 @@ fun ShareParamsFlow(
 
                 ParamShareField.DENOISE_STRENGTH ->
                     "%.2f".format(source.denoiseStrength)
+
+                ParamShareField.LORA ->
+                    LoraLibrary.displaySummary(context, source.loras)
 
                 ParamShareField.MODE -> source.mode.name.lowercase()
             }

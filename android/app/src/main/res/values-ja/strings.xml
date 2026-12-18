@@ -107,7 +107,7 @@
     <string name="no_dit_models">モデルなし</string>
     <string name="img2img_hint">img2img機能を使用します。必要がない場合や問題が発生した場合はオフにしてください。オフにするとSDXLのアスペクト比指定とUltraFixも無効になります。</string>
     <string name="show_process">生成プロセスを表示</string>
-    <string name="show_process_hint">NPU モデル専用機能です。</string>
+    <string name="show_process_hint">LAN モード専用。コンピューターの KSampler の中間生成画像を表示します。</string>
     <string name="preview_stride">プレビューストライド</string>
     <plurals name="preview_stride_hint">
         <item quantity="other">%d ステップごとにプレビューを更新します (1 ～ 10)。</item>
@@ -127,6 +127,9 @@
     <string name="prompt_settings">プロンプト</string>
     <string name="advanced_settings">詳細</string>
     <string name="advanced_settings_title">詳細設定</string>
+    <string name="lora">LoRA</string>
+    <string name="lora_none">未選択</string>
+    <string name="txt2img">テキストから画像</string>
     <string name="image_prompt">画像生成プロンプト</string>
     <string name="negative_prompt">ネガティブプロンプト</string>
     <string name="generate_image">生成</string>

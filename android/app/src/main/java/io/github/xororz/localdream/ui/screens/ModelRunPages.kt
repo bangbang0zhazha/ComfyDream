@@ -93,6 +93,7 @@ import coil.request.ImageRequest
 import io.github.xororz.localdream.R
 import io.github.xororz.localdream.data.HistoryFilter
 import io.github.xororz.localdream.data.HistoryItem
+import io.github.xororz.localdream.data.LoraLibrary
 import io.github.xororz.localdream.ui.theme.Motion
 
 /** Result tab of the run screen: latest image, quick actions and recent thumbnails. */
@@ -415,6 +416,20 @@ internal fun ModelRunResultPage(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    // ComfyDream: show the LoRA set used for this
+                                    // result (name + weight) when present.
+                                    val loraSummary =
+                                        LoraLibrary.displaySummary(
+                                            LocalContext.current,
+                                            params.loras,
+                                        )
+                                    if (loraSummary.isNotBlank()) {
+                                        Text(
+                                            stringResource(R.string.lora) + ": " + loraSummary,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }

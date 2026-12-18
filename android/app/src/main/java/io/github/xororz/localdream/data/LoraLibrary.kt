@@ -30,6 +30,33 @@ object LoraLibrary {
     fun shortName(file: String): String =
         file.substringAfterLast('/').removeSuffix(".safetensors")
 
+    /**
+     * ComfyDream: parse a stored "file:weight,file:weight" selection into
+     * display pairs (display name, weight string). Used by the generation
+     * params detail dialog and the reproduce/share dialogs so LoRA shows up
+     * as "name … weight" instead of being absent.
+     */
+    fun displayEntries(context: Context, lorasRaw: String): List<Pair<String, String>> =
+        lorasRaw.split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { part ->
+                val i = part.lastIndexOf(':')
+                if (i > 0 && part.substring(i + 1).toFloatOrNull() != null) {
+                    val file = part.substring(0, i).trim()
+                    val w = part.substring(i + 1).trim()
+                    displayName(context, file) to w
+                } else {
+                    displayName(context, part) to ""
+                }
+            }
+
+    /** Human-readable one-line summary of a LoRA selection for previews. */
+    fun displaySummary(context: Context, lorasRaw: String): String =
+        displayEntries(context, lorasRaw).joinToString(", ") { (name, w) ->
+            if (w.isBlank()) name else "$name $w"
+        }
+
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

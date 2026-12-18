@@ -13,6 +13,7 @@ enum class ParamShareField {
     SEED,
     SCHEDULER,
     DENOISE_STRENGTH,
+    LORA,
     MODE,
 }
 
@@ -24,6 +25,7 @@ data class ImportedParams(
     val seed: Long? = null,
     val scheduler: String? = null,
     val denoiseStrength: Float? = null,
+    val loras: String? = null,
     val mode: GenerationMode? = null,
 ) {
     fun availableFields(): Set<ParamShareField> {
@@ -38,6 +40,7 @@ data class ImportedParams(
         if (seed != null) set += ParamShareField.SEED
         if (scheduler != null) set += ParamShareField.SCHEDULER
         if (denoiseStrength != null) set += ParamShareField.DENOISE_STRENGTH
+        if (!loras.isNullOrBlank()) set += ParamShareField.LORA
         return set
     }
 }
@@ -64,6 +67,9 @@ object ParamShare {
         if (ParamShareField.SCHEDULER in fields) json.put("scheduler", params.scheduler)
         if (ParamShareField.DENOISE_STRENGTH in fields) {
             json.put("denoise_strength", params.denoiseStrength.toDouble())
+        }
+        if (ParamShareField.LORA in fields && !params.loras.isNullOrBlank()) {
+            json.put("loras", params.loras)
         }
         // Mode is included as metadata (not a user-selectable field) when known.
         if (params.mode != GenerationMode.UNKNOWN) json.put("mode", params.mode.name)
@@ -123,6 +129,7 @@ object ParamShare {
                 } else {
                     null
                 },
+                loras = if (json.has("loras")) json.optString("loras") else null,
                 mode = if (json.has("mode")) {
                     runCatching {
                         GenerationMode.valueOf(json.optString("mode"))

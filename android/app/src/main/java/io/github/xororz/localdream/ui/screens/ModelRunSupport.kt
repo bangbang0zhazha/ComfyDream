@@ -565,4 +565,9 @@ data class GenerationParameters(
     val useOpenCL: Boolean = false,
     val scheduler: String = "dpm",
     val mode: GenerationMode = GenerationMode.UNKNOWN,
+    // ComfyDream: in-memory snapshot of the model's LoRA config at generation
+    // time ("file:weight,..."). Not persisted in Room; used by the params
+    // detail dialog and clipboard sharing. Falls back to the model's current
+    // config when blank (e.g. history rows created by older builds).
+    val loras: String = "",
 )

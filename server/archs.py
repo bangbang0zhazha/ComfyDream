@@ -207,6 +207,10 @@ ARCHS = {
         "sizes": SIZES_QWEN,
         "negative": NEG_SD,
         "lora_model_only": True,
+        # Qwen-Image 图生图默认走 edit 工作流：正向条件用带参考图的
+        # TextEncodeQwenImageEdit，把原图作为视觉参考注入，而不是普通
+        # CLIPTextEncode + VAEEncode 的纯重绘。
+        "edit_cond_node": "TextEncodeQwenImageEdit",
     },
     "z_image_turbo": {
         "label": "Z-Image Turbo（8 步）",
@@ -366,8 +370,6 @@ def build_graph(arch_key, model, prompt, negative, seed, steps, cfg, sampler, sc
             model_ref = ["4", 0]
             meta["shift"] = inputs.get("shift")
 
-    nodes["5"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": clip_ref, "text": prompt}}
-    nodes["6"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": clip_ref, "text": negative or ""}}
     if init_image:
         # 图生图：照片 -> VAEEncode 当 latent，靠 denoise 控制改动幅度
         nodes["7"] = {"class_type": "LoadImage", "inputs": {"image": init_image}}
@@ -375,6 +377,22 @@ def build_graph(arch_key, model, prompt, negative, seed, steps, cfg, sampler, sc
         latent_ref = ["7b", 0]
         strength = 0.6 if denoise is None else max(0.0, min(1.0, float(denoise)))
     else:
+        latent_ref = None
+        strength = 1.0
+
+    # 正向条件：Qwen-Image 等架构的图生图默认走 edit 工作流，把原图作为
+    # 视觉参考注入 TextEncodeQwenImageEdit，而不是普通 CLIPTextEncode 重绘。
+    edit_cond = spec.get("edit_cond_node") if init_image else None
+    if edit_cond:
+        nodes["5"] = {"class_type": edit_cond, "inputs": {
+            "clip": clip_ref, "prompt": prompt, "vae": vae_ref, "image": ["7", 0],
+        }}
+        meta["mode"] = "edit"
+    else:
+        nodes["5"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": clip_ref, "text": prompt}}
+    nodes["6"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": clip_ref, "text": negative or ""}}
+
+    if latent_ref is None:
         _clip_encode(nodes, width, height, batch_size, spec["latent"])
         latent_ref = ["7", 0]
         strength = 1.0

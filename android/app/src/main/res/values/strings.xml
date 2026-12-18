@@ -110,7 +110,7 @@
     <string name="no_dit_models">No Models</string>
     <string name="img2img_hint">Use img2img feature. Turn off if you don\'t need or encounter any problems. Turning it off also disables SDXL aspect ratio and UltraFix.</string>
     <string name="show_process">Show Generation Process</string>
-    <string name="show_process_hint">Only works for NPU models. Show intermediate generation steps. This will slow down generation speed. Enable only when curious about the process.</string>
+    <string name="show_process_hint">LAN mode only. Shows the intermediate frames of the computer\'s KSampler while generating.</string>
     <string name="preview_stride">Preview Stride</string>
     <plurals name="preview_stride_hint">
         <item quantity="one">Update preview every %d step (1–10).</item>
@@ -131,6 +131,9 @@
     <string name="prompt_settings">Prompts</string>
     <string name="advanced_settings">Advanced</string>
     <string name="advanced_settings_title">Advanced Settings</string>
+    <string name="lora">LoRA</string>
+    <string name="lora_none">None selected</string>
+    <string name="txt2img">Text to image</string>
     <string name="image_prompt">Image Generation Prompt</string>
     <string name="negative_prompt">Negative Prompt</string>
     <string name="generate_image">Generate</string>

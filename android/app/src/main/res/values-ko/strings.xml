@@ -107,7 +107,7 @@
     <string name="no_dit_models">모델 없음</string>
     <string name="img2img_hint">img2img 기능을 사용합니다. 필요하지 않거나 문제가 발생하면 끄세요. 끄면 SDXL 화면비 기능과 UltraFix도 비활성화됩니다.</string>
     <string name="show_process">생성 과정 표시</string>
-    <string name="show_process_hint">NPU 모델에서만 작동합니다. 중간 생성 스텝을 표시합니다. 생성 속도가 느려지므로 과정이 궁금할 때만 켜세요.</string>
+    <string name="show_process_hint">LAN 모드에서만 사용할 수 있습니다. 컴퓨터 KSampler의 중간 생성 화면을 표시합니다.</string>
     <string name="preview_stride">미리보기 간격</string>
     <plurals name="preview_stride_hint">
         <item quantity="other">미리보기를 %d 스텝마다 업데이트합니다(1~10).</item>
@@ -127,6 +127,9 @@
     <string name="prompt_settings">프롬프트</string>
     <string name="advanced_settings">고급</string>
     <string name="advanced_settings_title">고급 설정</string>
+    <string name="lora">LoRA</string>
+    <string name="lora_none">선택 없음</string>
+    <string name="txt2img">텍스트 투 이미지</string>
     <string name="image_prompt">이미지 생성 프롬프트</string>
     <string name="negative_prompt">네거티브 프롬프트</string>
     <string name="generate_image">생성</string>

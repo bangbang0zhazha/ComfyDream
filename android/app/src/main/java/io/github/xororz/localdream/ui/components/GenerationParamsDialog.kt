@@ -21,10 +21,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.xororz.localdream.R
 import io.github.xororz.localdream.data.GenerationMode
+import io.github.xororz.localdream.data.LoraLibrary
+import io.github.xororz.localdream.data.ModelExtConfig
 import io.github.xororz.localdream.ui.screens.GenerationParameters
 import io.github.xororz.localdream.utils.schedulerDisplayName
 
@@ -130,6 +134,40 @@ fun GenerationParamsDialog(
                         stringResource(R.string.basic_time, params.generationTime ?: "unknown"),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+
+                // ComfyDream: LoRA list with name left / weight right aligned.
+                // Use the generation-time snapshot when present (clipboard /
+                // reproduce), otherwise fall back to the model's current config.
+                val loraContext = LocalContext.current
+                val loraRaw = params.loras.ifBlank {
+                    ModelExtConfig.getLoras(loraContext, modelId)
+                }
+                val loraEntries = LoraLibrary.displayEntries(loraContext, loraRaw)
+                if (loraEntries.isNotEmpty()) {
+                    Column {
+                        Text(
+                            stringResource(R.string.lora),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        loraEntries.forEach { (name, weight) ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (weight.isNotBlank()) {
+                                    Text(
+                                        weight,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.End,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Column {

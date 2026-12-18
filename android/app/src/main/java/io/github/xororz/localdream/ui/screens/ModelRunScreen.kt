@@ -1610,6 +1610,7 @@ fun ModelRunScreen(
                         useOpenCL = generationParamsTmp.useOpenCL,
                         scheduler = generationParamsTmp.scheduler,
                         mode = currentGenerationMode,
+                        loras = generationParamsTmp.loras,
                     )
 
                     // Save to disk and update history list. The saved item's id is
@@ -1960,24 +1961,72 @@ fun ModelRunScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // ComfyDream: the img2img entry is replaced by a
-                                // LoRA chip (tune icon + "LoRA"), matching the
-                                // reference. Tap opens the LoRA picker modal.
+                                // ComfyDream: restore the txt2img / img2img mode
+                                // switch. LoRA is a separate row below the prompts.
+                                val img2imgActive = selectedImageUri != null || isInpaintMode
                                 TextButton(
-                                    onClick = { showLoraPicker = true },
+                                    onClick = { clearImg2imgState() },
                                     contentPadding = PaddingValues(
-                                        horizontal = 8.dp,
+                                        horizontal = 6.dp,
                                         vertical = 8.dp,
                                     ),
                                 ) {
                                     Icon(
-                                        Icons.Default.Tune,
-                                        contentDescription = "LoRA",
+                                        Icons.Default.AutoAwesome,
+                                        contentDescription = "txt2img",
                                         modifier = Modifier.size(20.dp),
+                                        tint = if (!img2imgActive) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                     )
                                     Text(
-                                        "LoRA",
+                                        stringResource(R.string.txt2img),
                                         style = MaterialTheme.typography.bodyMedium,
+                                        color = if (!img2imgActive) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        if (img2imgActive) {
+                                            clearImg2imgState()
+                                        } else if (Build.VERSION.SDK_INT >= 33) {
+                                            contentPickerLauncher.launch("image/*")
+                                        } else {
+                                            requestStoragePermissionLauncher.launch(
+                                                android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                                            )
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(
+                                        horizontal = 6.dp,
+                                        vertical = 8.dp,
+                                    ),
+                                ) {
+                                    Icon(
+                                        Icons.Default.Image,
+                                        contentDescription = "img2img",
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (img2imgActive) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                    Text(
+                                        "img2img",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (img2imgActive) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         modifier = Modifier.padding(start = 4.dp),
                                     )
                                 }
@@ -2114,6 +2163,7 @@ fun ModelRunScreen(
                                             useOpenCL = useOpenCL,
                                             scheduler = scheduler,
                                             mode = currentMode,
+                                            loras = ModelExtConfig.getLoras(context, modelId),
                                         )
                                         shareSourceModelId = modelId
                                     },
@@ -2165,6 +2215,36 @@ fun ModelRunScreen(
                             },
                         )
 
+                        // ComfyDream: LoRA row below the prompts — tap to open
+                        // the picker. Shows the selected LoRAs (name + weight)
+                        // or "未选择" when none.
+                        TextButton(
+                            onClick = { showLoraPicker = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Tune,
+                                contentDescription = stringResource(R.string.lora),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            val loraRaw = ModelExtConfig.getLoras(context, modelId)
+                            val loraLabel = if (loraRaw.isBlank()) {
+                                stringResource(R.string.lora_none)
+                            } else {
+                                LoraLibrary.displaySummary(context, loraRaw)
+                            }
+                            Text(
+                                stringResource(R.string.lora) + " · " + loraLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 8.dp),
+                            )
+                        }
+
                         Button(
                             onClick = {
                                 focusManager.clearFocus()
@@ -2195,6 +2275,7 @@ fun ModelRunScreen(
                                     denoiseStrength = denoiseStrength,
                                     useOpenCL = useOpenCL,
                                     scheduler = scheduler,
+                                    loras = ModelExtConfig.getLoras(context, modelId),
                                 )
 
                                 Log.d(
@@ -2253,6 +2334,7 @@ fun ModelRunScreen(
                                             denoiseStrength = denoiseStrength,
                                             useOpenCL = useOpenCL,
                                             scheduler = scheduler,
+                                            loras = ModelExtConfig.getLoras(context, modelId),
                                         )
 
                                         val batchIntent = Intent(
@@ -3732,6 +3814,9 @@ fun ModelRunScreen(
                 if (isUltrafixParams) {
                     saveUltrafixParams()
                 }
+                if (ParamShareField.LORA in selectedFields && params.loras.isNotBlank()) {
+                    ModelExtConfig.setLoras(context, modelId, params.loras)
+                }
                 if (model?.usesFixedCanvas == true && useImg2img) {
                     val newRatio = inferAspectRatioString(params.width, params.height)
                     if (newRatio != aspectRatio) {
@@ -3998,6 +4083,9 @@ fun ModelRunScreen(
                 }
                 if (ParamShareField.DENOISE_STRENGTH in selectedFields) {
                     imported.denoiseStrength?.let { denoiseStrength = it }
+                }
+                if (ParamShareField.LORA in selectedFields) {
+                    imported.loras?.let { ModelExtConfig.setLoras(context, modelId, it) }
                 }
                 saveAllFields()
                 if (clearClipboard) {

@@ -852,10 +852,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
 
     noteTarget?.let { model ->
         EditNoteDialog(
-            // Pre-fill with what's currently on the description line: the saved
-            // note if there is one, otherwise the stock description. Editing
-            // and saving this replaces that line in place.
-            currentNote = noteMap[model.id]?.takeIf { it.isNotBlank() } ?: model.description,
+            // A note is allowed to be blank — blank means "no note" and the card
+            // falls back to the model's stock description. Only pre-fill the
+            // user's saved note; never copy the stock description into the
+            // editor, otherwise clearing a note would require deleting text.
+            currentNote = noteMap[model.id].orEmpty(),
             onConfirm = { note ->
                 ModelNotes.set(context, model.id, note)
                 noteTarget = null
@@ -1504,18 +1505,24 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
-                                SwitchSettingRow(
-                                    title = stringResource(R.string.show_process),
-                                    description = stringResource(R.string.show_process_hint),
-                                    checked = showProcess,
-                                    onCheckedChange = {
-                                        showProcess = it
-                                        preferences.edit {
-                                            putBoolean("show_diffusion_process", it)
-                                        }
-                                    },
-                                )
-                                AnimatedVisibility(visible = showProcess) {
+                                // ComfyDream: the "show generation process" toggle
+                                // only applies to the LAN/remote (computer-backed)
+                                // mode — it controls whether the computer's KSampler
+                                // intermediate frames are shown. Hidden in local mode.
+                                AnimatedVisibility(visible = remoteActive) {
+                                    SwitchSettingRow(
+                                        title = stringResource(R.string.show_process),
+                                        description = stringResource(R.string.show_process_hint),
+                                        checked = showProcess,
+                                        onCheckedChange = {
+                                            showProcess = it
+                                            preferences.edit {
+                                                putBoolean("show_diffusion_process", it)
+                                            }
+                                        },
+                                    )
+                                }
+                                AnimatedVisibility(visible = remoteActive && showProcess) {
                                     Column {
                                         HorizontalDivider(
                                             modifier = Modifier.padding(horizontal = 16.dp),
