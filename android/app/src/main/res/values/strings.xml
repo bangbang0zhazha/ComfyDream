@@ -201,7 +201,7 @@
     <string name="select_all">Select all</string>
     <string name="deselect_all">Deselect all</string>
     <string name="result_params">steps: %1$s / CFG: %2$.1f / seed: %3$s</string>
-    <string name="result_params_2">size: %1$sx%2$s / time: %3$s / %4$s</string>
+    <string name="result_params_2">size: %1$sx%2$s / time %3$s / %4$s</string>
     <string name="params_detail">Details</string>
     <string name="basic_params">Basic</string>
     <string name="basic_model">Model: %s</string>
@@ -211,7 +211,7 @@
     <string name="basic_runtime">Runtime: %s</string>
     <string name="basic_mode">Mode: %s</string>
     <string name="basic_denoise">Denoise strength: %.2f</string>
-    <string name="basic_time">Time: %s</string>
+    <string name="basic_time">Time %s</string>
     <string name="opencl_warning">GPU runtime warning: The first run at each resolution will be slow as it generates cache files. Subsequent runs will be much faster.</string>
 
     <!-- Parameter Share -->

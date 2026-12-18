@@ -85,7 +85,7 @@ fun SmartConnectDialog(
         android.util.Log.i("SmartConnect", line)
     }
 
-    suspend fun probeAndConnect(host: String): Boolean {
+    suspend fun probeAndConnect(host: String, kind: String): Boolean {
         addLog("探测 $host:${RemoteProtocol.CONTROL_PORT} ...")
         val info = RemoteApiClient(host).fetchInfo()
         if (info == null) {
@@ -96,7 +96,12 @@ fun SmartConnectDialog(
         when (val result = repository.connect(host)) {
             is RemoteConnectResult.Success -> {
                 addLog("已连接：${result.deviceName}（$host）")
-                prefs.edit().putString("last", host).apply()
+                // Remember which address type won so the result page can format
+                // the transfer time at the right precision (LAN: ms, Tailscale: s).
+                prefs.edit()
+                    .putString("last", host)
+                    .putString("last_kind", kind)
+                    .apply()
                 return true
             }
             RemoteConnectResult.Unreachable -> {
@@ -212,7 +217,8 @@ fun SmartConnectDialog(
                         for ((label, host) in ordered) {
                             if (host.isBlank()) continue
                             addLog("— $label —")
-                            if (probeAndConnect(host)) {
+                            val kind = if (label == "Tailscale") "tailscale" else "lan"
+                            if (probeAndConnect(host, kind)) {
                                 ok = true
                                 status = "连接成功：$host"
                                 break

@@ -192,7 +192,7 @@
     <string name="select_all">すべて選択</string>
     <string name="deselect_all">すべて解除</string>
     <string name="result_params">ステップ: %1$s / CFG: %2$.1f / シード: %3$s</string>
-    <string name="result_params_2">サイズ: %1$s×%2$s / 処理時間: %3$s / %4$s</string>
+    <string name="result_params_2">サイズ: %1$s×%2$s / 所要時間 %3$s / %4$s</string>
     <string name="params_detail">パラメータの詳細</string>
     <string name="basic_params">基本パラメータ</string>
     <string name="basic_model">モデル: %s</string>
@@ -202,7 +202,7 @@
     <string name="basic_runtime">ランタイム: %s</string>
     <string name="basic_mode">モード: %s</string>
     <string name="basic_denoise">ノイズ除去強度: %.2f</string>
-    <string name="basic_time">時間: %s</string>
+    <string name="basic_time">所要時間 %s</string>
     <string name="opencl_warning">GPUランタイムに関する警告：各解像度での最初の実行はキャッシュファイルを生成するため、処理速度が遅くなります。その後の実行は大幅に高速化されます。</string>
 
     <!-- Parameter Share -->

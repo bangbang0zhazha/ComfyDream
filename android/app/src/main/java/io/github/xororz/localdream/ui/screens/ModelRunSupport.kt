@@ -18,6 +18,7 @@ import io.github.xororz.localdream.data.DitResolution
 import io.github.xororz.localdream.data.GenerationMode
 import io.github.xororz.localdream.remote.RemoteApiClient
 import io.github.xororz.localdream.remote.RemoteProtocol
+import java.util.Locale
 import io.github.xororz.localdream.service.BackendService
 import io.github.xororz.localdream.service.BackgroundGenerationService
 import io.github.xororz.localdream.utils.Http
@@ -571,3 +572,27 @@ data class GenerationParameters(
     // config when blank (e.g. history rows created by older builds).
     val loras: String = "",
 )
+
+/**
+ * ComfyDream: format the two-stage generation timing into the single
+ * `generationTime` string so it survives Room/backup/share unchanged.
+ * - generation always in seconds;
+ * - transfer in milliseconds on LAN, in seconds over Tailscale (where the
+ *   link is slower and ms precision is noise).
+ */
+fun formatGenerationTiming(genMs: Long, transferMs: Long, tailscale: Boolean): String {
+    // Whole seconds render as "15s"; fractional as "15.3s".
+    fun secs(ms: Long) = if (ms % 1000L == 0L) {
+        "${ms / 1000}s"
+    } else {
+        String.format(Locale.US, "%.1fs", ms / 1000.0)
+    }
+    val gen = if (genMs > 0) secs(genMs) else "?"
+    // LAN transfer in ms (50ms); Tailscale transfer in s (30s).
+    val transfer = when {
+        transferMs < 0 -> "?"
+        tailscale -> secs(transferMs)
+        else -> "${transferMs}ms"
+    }
+    return "$gen+$transfer"
+}

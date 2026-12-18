@@ -1559,20 +1559,29 @@ fun ModelRunScreen(
                     state.seed?.let { returnedSeed = it }
                     progress = 0f
 
-                    val genTime = generationStartTime?.let { startTime ->
-                        val endTime = System.currentTimeMillis()
-                        val duration = endTime - startTime
-                        when {
-                            duration < 1000 -> "${duration}ms"
-
-                            duration < 60000 -> String.format(Locale.US, "%.1fs", duration / 1000.0)
-
-                            else -> String.format(
-                                Locale.US,
-                                "%dm%ds",
-                                duration / 60000,
-                                (duration % 60000) / 1000,
-                            )
+                    // ComfyDream: show generation time + transfer time split.
+                    // The service measures them; LAN shows transfer in ms,
+                    // Tailscale in seconds.
+                    val scPrefs = context.getSharedPreferences(
+                        "smart_connect",
+                        Context.MODE_PRIVATE,
+                    )
+                    val isTailscale = scPrefs.getString("last_kind", "") == "tailscale"
+                    val genTime = if (state.genMs > 0) {
+                        formatGenerationTiming(state.genMs, state.transferMs, isTailscale)
+                    } else {
+                        generationStartTime?.let { startTime ->
+                            val duration = System.currentTimeMillis() - startTime
+                            when {
+                                duration < 1000 -> "${duration}ms"
+                                duration < 60000 -> String.format(Locale.US, "%.1fs", duration / 1000.0)
+                                else -> String.format(
+                                    Locale.US,
+                                    "%dm%ds",
+                                    duration / 60000,
+                                    (duration % 60000) / 1000,
+                                )
+                            }
                         }
                     }
 
@@ -1961,37 +1970,9 @@ fun ModelRunScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // ComfyDream: restore the txt2img / img2img mode
-                                // switch. LoRA is a separate row below the prompts.
+                                // ComfyDream: img2img entry only (txt2img is the
+                                // implicit default). LoRA is a separate row below.
                                 val img2imgActive = selectedImageUri != null || isInpaintMode
-                                TextButton(
-                                    onClick = { clearImg2imgState() },
-                                    contentPadding = PaddingValues(
-                                        horizontal = 6.dp,
-                                        vertical = 8.dp,
-                                    ),
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        contentDescription = "txt2img",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = if (!img2imgActive) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
-                                    Text(
-                                        stringResource(R.string.txt2img),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (!img2imgActive) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.padding(start = 4.dp),
-                                    )
-                                }
                                 TextButton(
                                     onClick = {
                                         if (img2imgActive) {

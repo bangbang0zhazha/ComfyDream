@@ -238,7 +238,15 @@ class BackgroundGenerationService : Service() {
         object Idle : GenerationState()
         data class Progress(val progress: Float, val intermediateImage: Bitmap? = null) : GenerationState()
 
-        data class Complete(val bitmap: Bitmap, val seed: Long?) : GenerationState()
+        // ComfyDream: genMs = request start -> complete frame (generation on
+        // the computer); transferMs = complete frame -> image ready (download
+        // + decode to the phone). Both are -1 when unknown (e.g. old backend).
+        data class Complete(
+            val bitmap: Bitmap,
+            val seed: Long?,
+            val genMs: Long = -1,
+            val transferMs: Long = -1,
+        ) : GenerationState()
         data class Error(val message: String) : GenerationState()
     }
 
@@ -425,6 +433,10 @@ class BackgroundGenerationService : Service() {
         // Set once the complete event is fully handled; a socket teardown
         // racing the service shutdown after that point is not an error.
         var completed = false
+        // ComfyDream: timing split — generation on the computer vs transfer
+        // (download + decode) to the phone.
+        val genStartMs = System.currentTimeMillis()
+        var completeFrameMs = -1L
         try {
             updateState(GenerationState.Progress(0f))
 
@@ -577,6 +589,7 @@ class BackgroundGenerationService : Service() {
                                         "JSONObject parsing took: ${jsonParseTime}ms, data length: ${data.length}",
                                     )
                                     val completeStartTime = System.currentTimeMillis()
+                                    completeFrameMs = completeStartTime
 
                                     // 1. Extract fields from JSON
                                     val extractStart = System.currentTimeMillis()
@@ -684,10 +697,23 @@ class BackgroundGenerationService : Service() {
                                         "=== Total processing time for complete message: ${System.currentTimeMillis() - completeStartTime}ms, size: ${resultWidth}x$resultHeight ===",
                                     )
 
+                                    val imageReadyMs = System.currentTimeMillis()
+                                    val genMs = if (completeFrameMs > genStartMs) {
+                                        completeFrameMs - genStartMs
+                                    } else {
+                                        -1
+                                    }
+                                    val transferMs = if (completeFrameMs > 0 && imageReadyMs >= completeFrameMs) {
+                                        imageReadyMs - completeFrameMs
+                                    } else {
+                                        -1
+                                    }
                                     updateState(
                                         GenerationState.Complete(
                                             bitmap,
                                             returnedSeed,
+                                            genMs,
+                                            transferMs,
                                         ),
                                     )
 
