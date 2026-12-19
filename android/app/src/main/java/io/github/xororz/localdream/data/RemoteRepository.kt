@@ -135,18 +135,23 @@ class RemoteRepository private constructor(private val context: Context) {
     }
 
     /**
-     * ComfyDream: fast connect for Smart Connect. The caller has already
-     * probed /info successfully, so persist the link immediately without
-     * waiting for the model catalog (which can be slow while ComfyUI is busy).
-     * The catalog is refreshed in the background by the caller/screen.
+     * ComfyDream: connect for Smart Connect. The caller has already probed
+     * /info successfully, so skip the duplicate fetchInfo here. We DO wait for
+     * the model catalog before reporting success: a "connected" state with an
+     * empty model list is confusing, so the caller shows a loading log while
+     * this runs. Catalog reads are cached host-side, so this is usually fast;
+     * the first cold load can take ~16s and is covered by the 40s client timeout.
      */
-    suspend fun connectFast(hostInput: String, deviceName: String): RemoteConnectResult {
+    suspend fun connectWithCatalog(hostInput: String, deviceName: String): RemoteConnectResult {
         val host = hostInput.substringBefore(':').trim()
         val port = hostInput.substringAfter(':', "").toIntOrNull()
             ?: RemoteProtocol.CONTROL_PORT
         if (host.isEmpty()) return RemoteConnectResult.Unreachable
         val name = deviceName.ifEmpty { host }
+        val client = RemoteApiClient(host, port)
+        val catalog = client.fetchCatalog() ?: return RemoteConnectResult.Unreachable
         connection = RemoteConnection(host, port, name)
+        applyCatalog(catalog)
         online = true
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_HOST, host)

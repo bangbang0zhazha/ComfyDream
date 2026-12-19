@@ -93,21 +93,20 @@ fun SmartConnectDialog(
             return false
         }
         addLog("  ✓ 可连接：${info.deviceName.ifBlank { host }}")
-        // 探活成功即建立连接并保存，不等待模型目录（ComfyUI 忙时 /models 很慢）；
-        // 目录由屏幕后台异步刷新。这样智能连接可以秒级识别可用地址。
-        when (val result = repository.connectFast(host, info.deviceName)) {
+        // 探活成功后再拉模型目录，拉到才报连接成功——避免"连接成功但无模型"
+        // 的空窗。目录在网关侧有缓存，通常很快；冷加载时给出进度日志。
+        addLog("  正在加载模型目录…")
+        when (val result = repository.connectWithCatalog(host, info.deviceName)) {
             is RemoteConnectResult.Success -> {
-                addLog("已连接：${result.deviceName}（$host）")
+                addLog("✓ 已连接：${result.deviceName}（$host）· ${repository.models.size} 个模型")
                 prefs.edit()
                     .putString("last", host)
                     .putString("last_kind", kind)
                     .apply()
-                // 目录后台刷新，不阻塞连接与弹窗关闭。
-                scope.launch { repository.refresh() }
                 return true
             }
             RemoteConnectResult.Unreachable -> {
-                addLog("  ✗ 连接失败，跳过")
+                addLog("  ✗ 模型目录获取失败，跳过该地址")
             }
         }
         return false
