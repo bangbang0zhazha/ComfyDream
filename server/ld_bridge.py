@@ -597,8 +597,16 @@ class ControlHandler(BaseHTTPRequestHandler):
             GW.log("info", "ld", "选择模型 %s %dx%d" % (mid[:40], w, h))
             return _send_json(self, 200, {"ok": True, "model_id": mid})
         if path == "/stop":
-            GW.log("info", "ld", "收到 stop（ComfyUI 常驻，不终止）")
-            return _send_json(self, 200, {"ok": True})
+            # ComfyDream: 取消当前生成。ComfyUI 进程保持常驻（不 kill），
+            # 但要中断正在跑的任务，否则手机取消后端到尾仍在烧显存。
+            mid = body.get("model_id") or ""
+            with ACTIVE_LOCK:
+                for v in ACTIVE.values():
+                    v["cancel"] = True
+            ok = GW.interrupt()
+            GW.log("info", "ld", "收到 stop：中断当前生成 model=%s ok=%s（ComfyUI 常驻）" %
+                   (mid[:40], ok))
+            return _send_json(self, 200, {"ok": True, "interrupted": ok})
         return _send_json(self, 404, {"error": "not found"})
 
 
@@ -983,8 +991,16 @@ class GenerationHandler(BaseHTTPRequestHandler):
         done = False
         started = time.time()
         while time.time() - started < 900 and not done:
+            # ComfyDream: 用户取消后立刻退出，不等 history/超时。
+            # /sdapi/v1/interrupt 和 /stop 会置 ACTIVE.cancel 并中断 ComfyUI；
+            # ComfyUI 回 execution_interrupted 后 stage 变 canceled。
+            with ACTIVE_LOCK:
+                if ACTIVE.get(pid, {}).get("cancel"):
+                    break
             pr = GW.get_progress(pid)
             st = pr.get("stage") or ""
+            if st == "canceled":
+                break
             if st == "sampling":
                 step = int(pr.get("value") or 0)
                 tsteps = int(pr.get("max") or 0) or total
@@ -1065,13 +1081,16 @@ class GenerationHandler(BaseHTTPRequestHandler):
             time.sleep(0.35)
 
         if not done:
-            # 连接断开或超时：中断 ComfyUI，避免后台继续烧显存
+            # 用户取消 / 连接断开 / 超时：中断 ComfyUI，避免后台继续烧显存。
+            with ACTIVE_LOCK:
+                user_cancel = bool(ACTIVE.get(pid, {}).get("cancel"))
+            reason = "用户取消" if user_cancel else "断开/超时"
+            ok = GW.interrupt()
             try:
-                GW._request("/interrupt", "POST", {}, timeout=10)
                 GW.finalize_history(pid, status="canceled")
-                GW.log("info", "ld", "%s 断开/超时，已中断" % pid[:8])
             except Exception:
                 pass
+            GW.log("info", "ld", "%s %s，中断ComfyUI=%s" % (pid[:8], reason, ok))
         with ACTIVE_LOCK:
             ACTIVE.pop(pid, None)
         try:

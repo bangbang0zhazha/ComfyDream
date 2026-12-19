@@ -187,6 +187,22 @@ def _request(path, method="GET", payload=None, timeout=20, raw=False):
         raise RuntimeError("ComfyUI HTTP %s: %s" % (e.code, json.dumps(detail, ensure_ascii=False)))
 
 
+def interrupt():
+    """中断 ComfyUI 当前正在执行的任务。
+
+    ComfyDream 取消链路（App 取消 / SSE 断开 / /stop / sdapi interrupt）统一
+    走这里。历史上 ld_bridge 多处调用 GW.interrupt() 但本模块从未定义它，
+    导致 AttributeError 被 except 吞掉、ComfyUI 实际从未中断，表现为
+    「手机取消后生图仍继续跑完/卡住，最后因检测不到输出端而失败」。
+    """
+    try:
+        _request("/interrupt", "POST", {}, timeout=10)
+        return True
+    except Exception as e:
+        log("warn", "cancel", "interrupt ComfyUI 失败: %s" % e)
+        return False
+
+
 def upload_image(name, data, timeout=60):
     """把图片塞进 ComfyUI 的 input 目录，返回可给 LoadImage 用的名字。"""
     boundary = "----comfygw" + uuid.uuid4().hex

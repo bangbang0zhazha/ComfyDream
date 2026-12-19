@@ -47,6 +47,13 @@ class BackgroundGenerationService : Service() {
     @Volatile
     private var cancelRequested = false
 
+    // ComfyDream: backend that owns the in-flight /generate call. Remembered so
+    // ACTION_STOP can send an explicit interrupt request; cancelling the HTTP
+    // call alone is not enough — the backend cannot reliably detect a dropped
+    // SSE connection during model loading / queueing, so the job keeps running.
+    @Volatile
+    private var currentBackendHost: String = LOCAL_BACKEND_HOST
+
     companion object {
         private const val CHANNEL_ID = "image_generation_channel"
         private const val NOTIFICATION_ID = 1
@@ -270,6 +277,24 @@ class BackgroundGenerationService : Service() {
             ACTION_STOP -> {
                 Log.d("GenerationService", "generation interrupted by user")
                 cancelRequested = true
+                // Tell the backend to actually interrupt ComfyUI, not just drop
+                // our socket. Fire-and-forget in a short-lived request so we
+                // stop the service promptly even if the host is unreachable.
+                val host = currentBackendHost
+                // enqueue (not serviceScope) so the request survives stopSelf().
+                val req = Request.Builder()
+                    .url("http://$host/sdapi/v1/interrupt")
+                    .post("{}".toRequestBody("application/json".toMediaTypeOrNull()))
+                    .build()
+                generationClient.newCall(req).enqueue(object : Callback {
+                    override fun onFailure(call: okhttp3.Call, e: IOException) {
+                        Log.w("GenerationService", "interrupt request failed: ${e.message}")
+                    }
+                    override fun onResponse(call: okhttp3.Call, response: Response) {
+                        response.close()
+                        Log.d("GenerationService", "sent interrupt to $host: ${response.code}")
+                    }
+                })
                 activeCall?.cancel()
                 updateState(GenerationState.Idle)
                 stopSelf()
@@ -311,6 +336,7 @@ class BackgroundGenerationService : Service() {
         // Backend to talk to: the local backend by default, or a remote host's
         // generation port when running in connected-device mode.
         val backendHost = intent.getStringExtra("backend_host") ?: LOCAL_BACKEND_HOST
+        currentBackendHost = backendHost
 
         val image = if (ultrafix) {
             try {
