@@ -93,19 +93,21 @@ fun SmartConnectDialog(
             return false
         }
         addLog("  ✓ 可连接：${info.deviceName.ifBlank { host }}")
-        when (val result = repository.connect(host)) {
+        // 探活成功即建立连接并保存，不等待模型目录（ComfyUI 忙时 /models 很慢）；
+        // 目录由屏幕后台异步刷新。这样智能连接可以秒级识别可用地址。
+        when (val result = repository.connectFast(host, info.deviceName)) {
             is RemoteConnectResult.Success -> {
                 addLog("已连接：${result.deviceName}（$host）")
-                // Remember which address type won so the result page can format
-                // the transfer time at the right precision (LAN: ms, Tailscale: s).
                 prefs.edit()
                     .putString("last", host)
                     .putString("last_kind", kind)
                     .apply()
+                // 目录后台刷新，不阻塞连接与弹窗关闭。
+                scope.launch { repository.refresh() }
                 return true
             }
             RemoteConnectResult.Unreachable -> {
-                addLog("  ✗ 目录获取失败，跳过")
+                addLog("  ✗ 连接失败，跳过")
             }
         }
         return false

@@ -233,7 +233,7 @@ def _comfy_samplers():
     names = []
     if GW:
         try:
-            names = list((GW.get_registry().get("samplers") or []))
+            names = list(((GW.get_registry(cache_only=True) or {}).get("samplers") or []))
         except Exception:
             names = []
     return names or list(_SD_SAMPLER_FALLBACK)
@@ -244,7 +244,7 @@ def _comfy_schedulers():
     names = []
     if GW:
         try:
-            names = list((GW.get_registry().get("schedulers") or []))
+            names = list(((GW.get_registry(cache_only=True) or {}).get("schedulers") or []))
         except Exception:
             names = []
     # 把内置表里真实列表缺失的常见项也补进来，去重且保持稳定顺序。
@@ -545,10 +545,15 @@ class ControlHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         if path == "/info":
+            # 探活接口必须秒回：只读缓存，绝不触发 object_info 刷新。
+            # ComfyUI 忙时刷新会串行请求多个节点信息，把智能连接探测卡住。
             device = "ComfyUI PC"
             try:
-                reg = GW.get_registry()
-                device = "ComfyUI · %d 模型 · 桥接 %s" % (len(reg.get("models") or []), BRIDGE_VERSION)
+                reg = GW.get_registry(cache_only=True)
+                if reg:
+                    device = "ComfyUI · %d 模型 · 桥接 %s" % (
+                        len(reg.get("models") or []), BRIDGE_VERSION,
+                    )
             except Exception:
                 pass
             return _send_json(self, 200, {
@@ -849,6 +854,7 @@ class GenerationHandler(BaseHTTPRequestHandler):
 
     # -------------------- 生成 --------------------
     def _generate(self):
+        _t_gen_recv = time.time()
         body = _read_json(self)
         prompt = body.get("prompt") or ""
         negative = body.get("negative_prompt") or ""
@@ -865,7 +871,9 @@ class GenerationHandler(BaseHTTPRequestHandler):
             mid = SELECTED["model_id"]
         if not mid:
             return _send_json(self, 422, {"error": "未选择模型"})
-        reg = GW.get_registry()
+        # 提交流用缓存优先：ComfyUI 忙时刷新 object_info 会阻塞几十秒，
+        # 而生成只需要架构/采样器清单，用上一轮缓存完全够用。
+        reg = GW.get_registry(cache_only=True) or GW.get_registry()
         arch_key = (reg.get("archs") or {}).get(mid, {}).get("arch") or ""
         if not arch_key:
             _, arch_key = guess_arch_for(mid, reg)
@@ -950,6 +958,8 @@ class GenerationHandler(BaseHTTPRequestHandler):
             wf, meta, solved = GW.build_from_arch(payload, reg)
             pid = GW.submit_workflow(wf, GW.GATEWAY_CLIENT_ID)
             GW.record_history(pid, payload, solved, meta)
+            GW.log("info", "ld", "提交耗时 %.1fs（收到请求->ComfyUI 已受理）" %
+                   (time.time() - _t_gen_recv))
         except Exception as e:
             GW.log("error", "ld", "提交失败: %s: %s" % (type(e).__name__, str(e)[:300]))
             return _send_json(self, 422, {"error": str(e)[:300]})

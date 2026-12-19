@@ -242,15 +242,21 @@ def _node_options(node, field):
     return []
 
 
-def get_registry(force=False):
+def get_registry(force=False, cache_only=False):
     """读取 ComfyUI 的模型清单，附上每个架构的默认组件与可用性。
 
     ComfyUI 冷启动/忙碌导致 object_info 拉取失败时，回退到上一次成功的
     缓存（哪怕已过期），保证 /models 仍能返回 200 而不是 500。
+
+    cache_only=True 时只返回已有缓存（无缓存返回 None），绝不发起
+    object_info 刷新 —— 供 /info 探活、/generate 提交流等延迟敏感路径
+    使用，避免 ComfyUI 忙时串行 object_info 请求把接口卡住几十秒。
     """
     now = time.time()
     with _REGISTRY_LOCK:
         cached = _REGISTRY["data"]
+        if cache_only:
+            return cached
         if not force and cached and now - _REGISTRY["ts"] < _REGISTRY_TTL:
             return cached
 
