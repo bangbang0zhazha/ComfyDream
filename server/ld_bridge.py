@@ -867,6 +867,9 @@ class GenerationHandler(BaseHTTPRequestHandler):
             seed = int(seed) if seed is not None else 0
         except (TypeError, ValueError):
             seed = 0
+        # ComfyDream: App 的「显示生成过程」开关。关闭时手机端不接收中间预览
+        # 图（仍推进度数字），过程画面改由 ComfyUI 网页端自行显示。
+        show_process = bool(body.get("show_diffusion_process", False))
         with ACTIVE_LOCK:
             mid = SELECTED["model_id"]
         if not mid:
@@ -994,7 +997,10 @@ class GenerationHandler(BaseHTTPRequestHandler):
                     # 比成图还大。限定最多推 8 帧、且至少隔 2 步，其余只推进度数字。
                     preview_stride = max(2, tsteps // 8)
                     preview = ""
-                    if step % preview_stride == 0 or step >= tsteps - 1:
+                    # 只在 App 开启「显示生成过程」时把预览图推给手机；
+                    # 关闭时仍推进度数字（step/total），但 image 留空，过程
+                    # 画面由 ComfyUI 网页端显示（预览帧已改为广播）。
+                    if show_process and (step % preview_stride == 0 or step >= tsteps - 1):
                         preview = pr.get("preview") or ""
                     if not self._sse("progress", {
                             "step": step, "total_steps": tsteps,
